@@ -1,0 +1,11 @@
+{
+  "name": "Northstar Wealth",
+  "short_name": "Northstar",
+  "description": "Private personal wealth tracking",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fc",
+  "theme_color": "#f7f8fc",
+  "orientation": "portrait-primary",
+  "icons": []
+}
