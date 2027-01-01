@@ -42,6 +42,13 @@ const navItems = [
 
 // USD is the dashboard base currency. Replace with live FX rates when a provider is connected.
 const currencyToUsd: Record<string, number> = { USD: 1, INR: 0.012, SGD: 0.74, EUR: 1.09, GBP: 1.27 };
+const allocationColors: Record<string, string> = {
+  Equities: '#6b73db',
+  'Mutual funds': '#e4a35d',
+  'Real estate': '#e07a72',
+  Gold: '#70a5a0',
+  Cash: '#9a7bd1',
+};
 
 function formatUsd(value: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
@@ -141,7 +148,7 @@ function App() {
       const existing = groups.get(asset.category);
       groups.set(asset.category, existing
         ? { ...existing, value: existing.value + toUsd(asset.value, asset.currency) }
-        : { category: asset.category, value: toUsd(asset.value, asset.currency), tone: asset.tone });
+        : { category: asset.category, value: toUsd(asset.value, asset.currency), tone: allocationColors[asset.category] ?? asset.tone });
     });
     return [...groups.values()].map((group) => ({ ...group, percent: total > 0 ? (group.value / total) * 100 : 0 }));
   }, [assets, total]);
