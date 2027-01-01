@@ -7,6 +7,7 @@ import {
   Bell,
   ChevronDown,
   CircleDollarSign,
+  Download,
   FileText,
   Fingerprint,
   Globe2,
@@ -126,6 +127,7 @@ function App() {
   const [uploadedFile, setUploadedFile] = useState<string | null>(null);
   const [importedDocuments, setImportedDocuments] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const portfolioJsonInputRef = useRef<HTMLInputElement>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadMessage, setUploadMessage] = useState('');
   const [pendingAssets, setPendingAssets] = useState<Asset[]>([]);
@@ -188,6 +190,38 @@ function App() {
     }
   }
 
+  function downloadPortfolioJson() {
+    const payload = { version: 1, exportedAt: new Date().toISOString(), assets };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `northstar-portfolio-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importPortfolioJson(file: File | undefined) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result ?? '')) as { version?: number; assets?: Partial<Asset>[] };
+        if (!Array.isArray(parsed.assets) || parsed.assets.length === 0) throw new Error('The JSON file does not contain any investments.');
+        const imported = parsed.assets.map((asset) => {
+          if (!asset.name || !asset.category || !asset.currency || !Number.isFinite(asset.value) || !Number.isFinite(asset.investedValue)) {
+            throw new Error('The JSON file contains an invalid investment entry.');
+          }
+          return { ...asset, startYear: asset.startYear ?? new Date().getFullYear(), gain: asset.gain ?? 0, country: asset.country ?? 'Not specified', tone: asset.tone ?? '#6b73db' } as Asset;
+        });
+        setAssets(imported);
+      } catch (error) {
+        window.alert(error instanceof Error ? error.message : 'Could not import the portfolio JSON file.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
@@ -204,7 +238,7 @@ function App() {
       {mobileNav && <button className="mobile-overlay" onClick={() => setMobileNav(false)} aria-label="Close menu" />}
       <main className="main-content">
         <header className="topbar"><button className="menu-button" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={21} /></button><div className="breadcrumb"><span>Wealth overview</span><span className="dot">·</span><span>Wednesday, 16 December 2026</span></div><div className="top-actions"><button className="icon-button"><Search size={18} /></button><button className="icon-button notification"><Bell size={18} /><i /></button><div className="top-avatar">UK</div></div></header>
-        {activeNav !== 'Overview' && <section className="section-view"><p className="eyebrow">PERSONAL WEALTH</p><h1>{activeNav}</h1><p className="subheading">{activeNav === 'Portfolio' ? 'Review your holdings and allocation.' : activeNav === 'Reports' ? 'Your performance summaries will appear here.' : activeNav === 'Documents' ? 'Statements imported on this device.' : 'Manage your local workspace preferences.'}</p>{activeNav === 'Documents' && <div className="document-list">{importedDocuments.length > 0 ? importedDocuments.map((document) => <div className="document-row" key={document}><FileText size={18} /><span>{document}</span><small>Imported locally</small></div>) : <div className="empty-state"><FileText size={22} /><strong>No documents yet</strong><span>Import a statement to see it here.</span></div>}<button className="primary-button" onClick={() => setShowUpload(true)}><Upload size={17} /> Upload statement</button></div>}{activeNav === 'Portfolio' && <><div className="portfolio-summary"><div><span>Invested value</span><strong>{formatUsd(investedTotal)}</strong></div><div><span>Current market value</span><strong>{formatUsd(total)}</strong></div><div><span>Absolute return</span><strong className={total >= investedTotal ? 'positive' : 'negative'}>{absoluteReturn(portfolioBasis).toFixed(2)}%</strong></div><div><span>Portfolio XIRR</span><strong>{xirrReturn(portfolioBasis).toFixed(2)}%</strong></div></div><div className="panel section-panel"><div className="panel-heading"><div><h2>Holdings</h2><span className="panel-caption">Invested value, market value, absolute return and XIRR</span></div><button className="primary-button" onClick={() => setShowAdd(true)}><Plus size={17} /> Add investment</button></div><div className="table-wrap"><table><thead><tr><th>Holding</th><th>Start year</th><th className="align-right">Invested</th><th className="align-right">Market value</th><th className="align-right">Absolute return</th><th className="align-right">XIRR</th><th /></tr></thead><tbody>{assets.map((asset, index) => <tr key={`${asset.name}-${index}`}><td><div className="holding-name"><span className="holding-dot" style={{ background: asset.tone }} />{asset.name}</div></td><td>{asset.startYear}</td><td className="align-right">{formatValue(asset.investedValue, asset.currency)}</td><td className="align-right value">{formatValue(asset.value, asset.currency)}</td><td className="align-right positive">{absoluteReturn(asset).toFixed(2)}%</td><td className="align-right">{xirrReturn(asset).toFixed(2)}%</td><td className="align-right"><button className="edit-button" onClick={() => setEditingAssetIndex(index)}><Pencil size={13} /> Edit</button></td></tr>)}</tbody></table></div></div></>}{activeNav === 'Reports' && <div className="panel section-panel report-card"><BarChart3 size={24} /><h2>Performance report</h2><p>Net worth is up 8.4% versus last year.</p><button className="primary-button" onClick={() => setActiveNav('Overview')}>Back to overview</button></div>}{activeNav === 'Settings' && <div className="panel section-panel report-card"><ShieldCheck size={24} /><h2>Private by default</h2><p>Your statements and investment entries remain stored locally on this device.</p></div>}</section>}
+      {activeNav !== 'Overview' && <section className="section-view"><p className="eyebrow">PERSONAL WEALTH</p><h1>{activeNav}</h1><p className="subheading">{activeNav === 'Portfolio' ? 'Review your holdings and allocation.' : activeNav === 'Reports' ? 'Your performance summaries will appear here.' : activeNav === 'Documents' ? 'Statements imported on this device.' : 'Manage your local workspace preferences.'}</p>{activeNav === 'Documents' && <div className="document-list">{importedDocuments.length > 0 ? importedDocuments.map((document) => <div className="document-row" key={document}><FileText size={18} /><span>{document}</span><small>Imported locally</small></div>) : <div className="empty-state"><FileText size={22} /><strong>No documents yet</strong><span>Import a statement to see it here.</span></div>}<button className="primary-button" onClick={() => setShowUpload(true)}><Upload size={17} /> Upload statement</button></div>}{activeNav === 'Portfolio' && <><div className="portfolio-summary"><div><span>Invested value</span><strong>{formatUsd(investedTotal)}</strong></div><div><span>Current market value</span><strong>{formatUsd(total)}</strong></div><div><span>Absolute return</span><strong className={total >= investedTotal ? 'positive' : 'negative'}>{absoluteReturn(portfolioBasis).toFixed(2)}%</strong></div><div><span>Portfolio XIRR</span><strong>{xirrReturn(portfolioBasis).toFixed(2)}%</strong></div></div><div className="panel section-panel"><div className="panel-heading"><div><h2>Holdings</h2><span className="panel-caption">Invested value, market value, absolute return and XIRR</span></div><div className="panel-actions"><button className="secondary-button" onClick={downloadPortfolioJson}><Download size={16} /> Download JSON</button><button className="secondary-button" onClick={() => portfolioJsonInputRef.current?.click()}><Upload size={16} /> Replace from JSON</button><input ref={portfolioJsonInputRef} type="file" accept="application/json,.json" hidden onChange={(event) => { importPortfolioJson(event.target.files?.[0]); event.currentTarget.value = ''; }} /><button className="primary-button" onClick={() => setShowAdd(true)}><Plus size={17} /> Add investment</button></div></div><div className="table-wrap"><table><thead><tr><th>Holding</th><th>Start year</th><th className="align-right">Invested</th><th className="align-right">Market value</th><th className="align-right">Absolute return</th><th className="align-right">XIRR</th><th /></tr></thead><tbody>{assets.map((asset, index) => <tr key={`${asset.name}-${index}`}><td><div className="holding-name"><span className="holding-dot" style={{ background: asset.tone }} />{asset.name}</div></td><td>{asset.startYear}</td><td className="align-right">{formatValue(asset.investedValue, asset.currency)}</td><td className="align-right value">{formatValue(asset.value, asset.currency)}</td><td className="align-right positive">{absoluteReturn(asset).toFixed(2)}%</td><td className="align-right">{xirrReturn(asset).toFixed(2)}%</td><td className="align-right"><button className="edit-button" onClick={() => setEditingAssetIndex(index)}><Pencil size={13} /> Edit</button></td></tr>)}</tbody></table></div></div></>}{activeNav === 'Reports' && <div className="panel section-panel report-card"><BarChart3 size={24} /><h2>Performance report</h2><p>Net worth is up 8.4% versus last year.</p><button className="primary-button" onClick={() => setActiveNav('Overview')}>Back to overview</button></div>}{activeNav === 'Settings' && <div className="panel section-panel report-card"><ShieldCheck size={24} /><h2>Private by default</h2><p>Your statements and investment entries remain stored locally on this device.</p></div>}</section>}
         {activeNav === 'Overview' && <>
         <section className="page-heading"><div><p className="eyebrow">GOOD MORNING, UTHIRAPATHY</p><h1>Your wealth, in one view.</h1><p className="subheading">A calm, private view of everything you own.</p></div><button className="primary-button" onClick={() => setShowAdd(true)}><Plus size={17} /> Add investment</button></section>
         <section className="metric-grid">
